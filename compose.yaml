@@ -1,4 +1,16 @@
 services:
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v2.55.1
+    volumes: ['./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro']
+    ports: ['127.0.0.1:19090:9090']
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:11.6.0
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/etc/grafana/dashboards:ro
+    ports: ['127.0.0.1:13000:3000']
   gateway:
     build: .
     command: [gateway, -listen, ':8080']

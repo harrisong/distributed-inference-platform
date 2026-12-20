@@ -6,11 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"io"
-	"log"
+	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
+	"os"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -43,6 +46,9 @@ func DefaultAdmission() Admission {
 
 func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, interval time.Duration, limits Admission) http.Handler {
 	var mu sync.Mutex
+	m := newTelemetry()
+	events := m.events
+	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	changed := make(chan struct{})
 	notify := func() { close(changed); changed = make(chan struct{}) }
 	queued, rejected, expired := 0, 0, 0
@@ -53,6 +59,7 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 		for _, m := range workers {
 			if m.State == "READY" && time.Since(m.LastSeen) >= timeout {
 				m.State = "UNHEALTHY"
+				events.WithLabelValues(m.ID, "unhealthy").Inc()
 				notify()
 			}
 			if m.State == "READY" {
@@ -81,6 +88,23 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 	var sequence atomic.Uint64
 	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	mux := http.NewServeMux()
+	scrape := promhttp.HandlerFor(m.registry, promhttp.HandlerOpts{})
+	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		refresh()
+		m.depth.Set(float64(queued))
+		for _, worker := range workers {
+			ready := 0.
+			if worker.State == "READY" {
+				ready = 1
+			}
+			m.ready.WithLabelValues(worker.ID).Set(ready)
+			m.age.WithLabelValues(worker.ID).Set(time.Since(worker.LastSeen).Seconds())
+			m.active.WithLabelValues(worker.ID).Set(float64(worker.Active))
+		}
+		mu.Unlock()
+		scrape.ServeHTTP(w, r)
+	})
 	mux.HandleFunc("GET /internal/v1/workers", func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -135,7 +159,8 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 				w.WriteHeader(204)
 				return
 			}
-			if m.State != "READY" {
+			recovering := m.State != "READY"
+			if recovering {
 				m.State = "RECOVERING"
 			}
 			reg := m.Registration
@@ -146,11 +171,17 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 			if m.State != "STOPPED" && m.State != "DRAINING" {
 				notify()
 				if !ok {
+					if !recovering && m.State == "READY" {
+						events.WithLabelValues(m.ID, "unhealthy").Inc()
+					}
 					m.State = "UNHEALTHY"
 					problem(w, 503, "readiness failed")
 					return
 				}
 				m.LastSeen = time.Now()
+				if m.State == "RECOVERING" {
+					events.WithLabelValues(m.ID, "recovered").Inc()
+				}
 				m.State = "READY"
 			}
 			w.WriteHeader(204)
@@ -211,6 +242,23 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 	})
 	mux.HandleFunc("POST /v1/chat/completions", func(w http.ResponseWriter, r *http.Request) {
 		id := fmt.Sprintf("req-%d", sequence.Add(1))
+		started := time.Now()
+		record := &statusWriter{w, 200}
+		w = record
+		workerID := ""
+		outcome := ""
+		defer func() {
+			if r.Context().Err() != nil {
+				outcome = "client_cancelled"
+			}
+			if outcome == "" {
+				outcome = strconv.Itoa(record.status)
+			}
+			elapsed := time.Since(started)
+			m.requests.WithLabelValues(outcome).Inc()
+			m.latency.Observe(elapsed.Seconds())
+			logger.Info("chat completed", "request_id", id, "worker", workerID, "outcome", outcome, "duration_ms", elapsed.Milliseconds())
+		}()
 		w.Header().Set("X-Request-ID", id)
 		c, ok := readChat(w, r)
 		if !ok {
@@ -223,6 +271,17 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 		var target *member
 		waiting := false
 		var queueStart time.Time
+		var queueEnd time.Time
+		defer func() {
+			if !queueStart.IsZero() {
+				if queueEnd.IsZero() {
+					queueEnd = time.Now()
+				}
+				m.wait.Observe(queueEnd.Sub(queueStart).Seconds())
+			} else if workerID != "" {
+				m.wait.Observe(0)
+			}
+		}()
 		mu.Lock()
 		for {
 			if requestCtx.Err() != nil || (waiting && waitCtx.Err() != nil) {
@@ -231,6 +290,7 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 					modelQueue[c.Model]--
 					if requestCtx.Err() == nil {
 						expired++
+						m.rejections.WithLabelValues("wait_expired").Inc()
 					}
 				}
 				mu.Unlock()
@@ -276,6 +336,7 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 				if !waiting {
 					if queued >= limits.Queue {
 						rejected++
+						m.rejections.WithLabelValues("queue_full").Inc()
 						mu.Unlock()
 						problem(w, 429, "queue full")
 						return
@@ -301,6 +362,7 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 			target = selectWorker(matches, next[c.Model], limits.Strategy, modelQueue[c.Model])
 			if waiting {
 				w.Header().Set("X-Queue-Wait-Us", fmt.Sprint(time.Since(queueStart).Microseconds()))
+				queueEnd = time.Now()
 			} else {
 				w.Header().Set("X-Queue-Wait-Us", "0")
 			}
@@ -318,7 +380,9 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 				target.State = "STOPPED"
 			}
 		}()
-		log.Printf("request_id=%s worker=%s", id, target.ID)
+		workerID = target.ID
+		assigned := time.Now()
+		defer func() { m.work.WithLabelValues(workerID).Observe(time.Since(assigned).Seconds()) }()
 		body, _ := json.Marshal(c)
 		path := "/internal/v1/inference"
 		if target.Backend == "vllm" {
@@ -358,6 +422,8 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 				return
 			}
 			w.Header().Set("Content-Type", media)
+			m.streams.Inc()
+			defer m.streams.Dec()
 			w.Header().Set("Cache-Control", "no-cache")
 			ctrl := http.NewResponseController(w)
 			deadline, _ := requestCtx.Deadline()
@@ -375,6 +441,9 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 					}
 				}
 				if err != nil {
+					if err != io.EOF {
+						outcome = "stream_error"
+					}
 					return
 				}
 			}

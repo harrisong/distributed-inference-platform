@@ -1,6 +1,6 @@
 FROM golang:1.22-alpine AS build
 WORKDIR /src
-COPY go.mod ./
+COPY go.mod go.sum ./
 COPY cmd cmd
 COPY internal internal
 RUN go build -o /bin/gateway ./cmd/gateway && go build -o /bin/worker ./cmd/worker

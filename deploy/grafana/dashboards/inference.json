@@ -1,0 +1,13 @@
+{
+  "uid": "inference", "title": "Distributed inference", "schemaVersion": 40, "refresh": "5s", "time": {"from":"now-15m","to":"now"},
+  "panels": [
+    {"id":1,"type":"timeseries","title":"Chat requests/s by outcome","gridPos":{"x":0,"y":0,"w":12,"h":7},"targets":[{"refId":"A","expr":"sum by (outcome) (rate(inference_requests_total[1m]))","legendFormat":"{{outcome}}"}]},
+    {"id":2,"type":"timeseries","title":"Gateway latency (seconds)","gridPos":{"x":12,"y":0,"w":12,"h":7},"targets":[{"refId":"A","expr":"histogram_quantile(0.50, rate(inference_request_seconds_bucket[1m]))","legendFormat":"p50"},{"refId":"B","expr":"histogram_quantile(0.95, rate(inference_request_seconds_bucket[1m]))","legendFormat":"p95"},{"refId":"C","expr":"histogram_quantile(0.99, rate(inference_request_seconds_bucket[1m]))","legendFormat":"p99"}]},
+    {"id":3,"type":"timeseries","title":"Admission: waiting and rejected","gridPos":{"x":0,"y":7,"w":12,"h":7},"targets":[{"refId":"A","expr":"inference_queue_depth","legendFormat":"waiting"},{"refId":"B","expr":"increase(inference_admission_rejections_total[1m])","legendFormat":"{{reason}} in last minute"}]},
+    {"id":4,"type":"timeseries","title":"Queue wait p95 (seconds)","gridPos":{"x":12,"y":7,"w":12,"h":7},"targets":[{"refId":"A","expr":"histogram_quantile(0.95, rate(inference_queue_wait_seconds_bucket[1m]))"}]},
+    {"id":5,"type":"timeseries","title":"Worker readiness and active requests","gridPos":{"x":0,"y":14,"w":12,"h":7},"targets":[{"refId":"A","expr":"inference_worker_ready","legendFormat":"{{worker}} ready"},{"refId":"B","expr":"inference_worker_in_flight","legendFormat":"{{worker}} active"}]},
+    {"id":6,"type":"timeseries","title":"Heartbeat age (seconds) and health transitions","gridPos":{"x":12,"y":14,"w":12,"h":7},"targets":[{"refId":"A","expr":"inference_worker_heartbeat_age_seconds","legendFormat":"{{worker}} age"},{"refId":"B","expr":"increase(inference_worker_events_total[1m])","legendFormat":"{{worker}} {{event}} in last minute"}]},
+    {"id":7,"type":"timeseries","title":"vLLM generation tokens/s","gridPos":{"x":0,"y":21,"w":12,"h":7},"targets":[{"refId":"A","expr":"rate(vllm:generation_tokens_total[1m])"}]},
+    {"id":8,"type":"timeseries","title":"vLLM time to first token p95 (seconds)","gridPos":{"x":12,"y":21,"w":12,"h":7},"targets":[{"refId":"A","expr":"histogram_quantile(0.95, sum by (le) (rate(vllm:time_to_first_token_seconds_bucket[1m])))"}]}
+  ]
+}
