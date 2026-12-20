@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 100ms
+  scrape_timeout: 90ms
+scrape_configs:
+  - job_name: gateway
+    file_sd_configs:
+      - files: [/work/targets.json]
+        refresh_interval: 100ms
+  - job_name: vllm
+    scrape_interval: 1s
+    scrape_timeout: 900ms
+    static_configs:
+      - targets: ['vllm:8000']

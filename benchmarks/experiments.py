@@ -98,8 +98,8 @@ class Stack:
                     'queue_us': int(res.headers.get('X-Queue-Wait-Us', 0)), 'error': body.get('error', {}).get('message')}
 
 
-def failure(directory, cleanup):
-    s = Stack(directory, cleanup, '-heartbeat-timeout', '4s')
+def failure(directory, cleanup, stack_factory=Stack):
+    s = stack_factory(directory, cleanup, '-heartbeat-timeout', '4s')
     s.worker('survivor', '100ms')
     victim = s.worker('victim', '350ms')
     stop = threading.Event()
@@ -128,8 +128,8 @@ def failure(directory, cleanup):
                 counts_after_detection=excluded, counts_after_8_probes=after, counts_after_recovery=final)
 
 
-def overload(directory, cleanup):
-    s = Stack(directory, cleanup, '-worker-concurrency','1','-queue-capacity','3','-queue-wait','260ms')
+def overload(directory, cleanup, stack_factory=Stack):
+    s = stack_factory(directory, cleanup, '-worker-concurrency','1','-queue-capacity','3','-queue-wait','260ms')
     s.worker('bounded','180ms'); baseline=s.chat(); start=clock(); barrier=threading.Barrier(25)
     def send():
         barrier.wait(); return s.chat()
@@ -149,8 +149,8 @@ def overload(directory, cleanup):
                 final_probe=normal,burst_start_to_normal_completion_s=elapsed,final=s.status())
 
 
-def drain(directory, cleanup):
-    s=Stack(directory, cleanup,'-request-deadline','600ms'); p=s.worker('drain','300ms')
+def drain(directory, cleanup, stack_factory=Stack):
+    s=stack_factory(directory, cleanup,'-request-deadline','600ms'); p=s.worker('drain','300ms')
     with futures.ThreadPoolExecutor() as pool:
         active=pool.submit(s.chat); poll(lambda:s.status()['workers'][0]['in_flight']==1)
         with request(s.origin,registry+'/drain/drain',{}) as res: assert res.status==204
@@ -167,8 +167,8 @@ def drain(directory, cleanup):
                 drain_specific_timeout=False,automatic_deregistration=False)
 
 
-def streaming(directory, cleanup):
-    s=Stack(directory, cleanup); gate=threading.Event(); backend_done=threading.Event(); mode='normal'
+def streaming(directory, cleanup, stack_factory=Stack, observe_open=None):
+    s=stack_factory(directory, cleanup); gate=threading.Event(); backend_done=threading.Event(); mode='normal'
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args): pass
         def do_GET(self): self.send_response(204);self.end_headers()
@@ -190,6 +190,7 @@ def streaming(directory, cleanup):
     for mode in ['normal','disconnect','broken']:
         gate.clear();backend_done.clear();start=clock();res=request(s.origin,chat_path,payload(True));first=res.readline().decode().strip();ttft=clock()-start
         assert 'one' in first and not backend_done.is_set();assert 'inference_active_streams 1\n' in s.metrics() and s.status()['workers'][0]['in_flight']==1
+        if observe_open: observe_open()
         if mode=='disconnect':
             res.close();poll(lambda:s.status()['workers'][0]['in_flight']==0);gate.set();tail=''
         else:

@@ -12,6 +12,8 @@ A local Go gateway routes JSON and streaming chat completions to registered mock
 
 [Prometheus metric reference: names, types, labels, and why each signal is collected](docs/metrics.md)
 
+[Monitored experiment replay: actual Grafana dashboard capture, Prometheus samples, client transcripts, and reproduction steps](docs/monitoring-experiments.md)
+
 Compare scheduling strategies with `go run ./cmd/scheduling-benchmark`. See [scheduling and benchmark methodology](docs/scheduling.md) for flags, workload and measurements.
 
 ## Start with Docker Compose

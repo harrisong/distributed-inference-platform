@@ -25,8 +25,8 @@ def call(stack, path=chat_path, body=None):
         )
 
 
-def worker_faults(directory, cleanup):
-    stack = Stack(
+def worker_faults(directory, cleanup, stack_factory=Stack):
+    stack = stack_factory(
         directory, cleanup, "-request-deadline", "400ms", "-heartbeat-timeout", "10s"
     )
     healthy = False
@@ -140,8 +140,8 @@ def worker_faults(directory, cleanup):
     return results
 
 
-def queued_transitions(directory, cleanup):
-    stack = Stack(directory, cleanup, "-worker-concurrency", "1", "-queue-wait", "3s")
+def queued_transitions(directory, cleanup, stack_factory=Stack):
+    stack = stack_factory(directory, cleanup, "-worker-concurrency", "1", "-queue-wait", "3s")
     stack.worker("sole", "900ms")
     answers = {}
     with futures.ThreadPoolExecutor(2) as pool:
@@ -187,8 +187,8 @@ def queued_transitions(directory, cleanup):
     return answers
 
 
-def restart(directory, cleanup):
-    stack = Stack(directory, cleanup, "-worker-concurrency", "1")
+def restart(directory, cleanup, stack_factory=Stack):
+    stack = stack_factory(directory, cleanup, "-worker-concurrency", "1")
     stack.worker("busy", "1s")
     stack.worker("retired", "10ms")
     assert call(stack, registry + "/retired/drain", {})["status"] == 204

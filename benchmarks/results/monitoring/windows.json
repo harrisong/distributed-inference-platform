@@ -1,0 +1,176 @@
+[
+  {
+    "experiment": "round-robin-1",
+    "from": 1797755935.2653291,
+    "to": 1797755940.9768,
+    "series": 86
+  },
+  {
+    "experiment": "least-in-flight-1",
+    "from": 1797755941.0191803,
+    "to": 1797755945.846434,
+    "series": 86
+  },
+  {
+    "experiment": "estimated-load-1",
+    "from": 1797755945.8864884,
+    "to": 1797755950.8367639,
+    "series": 86
+  },
+  {
+    "experiment": "round-robin-2",
+    "from": 1797755950.8931704,
+    "to": 1797755956.0116723,
+    "series": 86
+  },
+  {
+    "experiment": "least-in-flight-2",
+    "from": 1797755956.075246,
+    "to": 1797755960.8333492,
+    "series": 86
+  },
+  {
+    "experiment": "estimated-load-2",
+    "from": 1797755960.8787355,
+    "to": 1797755965.7992294,
+    "series": 86
+  },
+  {
+    "experiment": "round-robin-3",
+    "from": 1797755965.8453166,
+    "to": 1797755970.8913019,
+    "series": 86
+  },
+  {
+    "experiment": "least-in-flight-3",
+    "from": 1797755970.9431229,
+    "to": 1797755975.9179296,
+    "series": 86
+  },
+  {
+    "experiment": "estimated-load-3",
+    "from": 1797755975.972897,
+    "to": 1797755980.8155785,
+    "series": 86
+  },
+  {
+    "experiment": "round-robin-4",
+    "from": 1797755980.8724155,
+    "to": 1797755986.0152194,
+    "series": 86
+  },
+  {
+    "experiment": "least-in-flight-4",
+    "from": 1797755986.0729947,
+    "to": 1797755990.8965623,
+    "series": 86
+  },
+  {
+    "experiment": "estimated-load-4",
+    "from": 1797755990.9470315,
+    "to": 1797755995.8386114,
+    "series": 86
+  },
+  {
+    "experiment": "round-robin-5",
+    "from": 1797755995.8884857,
+    "to": 1797756000.8766363,
+    "series": 86
+  },
+  {
+    "experiment": "least-in-flight-5",
+    "from": 1797756000.914446,
+    "to": 1797756005.8176346,
+    "series": 86
+  },
+  {
+    "experiment": "estimated-load-5",
+    "from": 1797756005.8690197,
+    "to": 1797756010.763242,
+    "series": 86
+  },
+  {
+    "experiment": "failure",
+    "from": 1797756010.8022804,
+    "to": 1797756021.0692766,
+    "series": 88
+  },
+  {
+    "experiment": "overload",
+    "from": 1797756021.123511,
+    "to": 1797756025.887369,
+    "series": 67
+  },
+  {
+    "experiment": "drain",
+    "from": 1797756025.942048,
+    "to": 1797756031.1500509,
+    "series": 88
+  },
+  {
+    "experiment": "streaming",
+    "from": 1797756031.1931405,
+    "to": 1797756035.3270626,
+    "series": 65
+  },
+  {
+    "experiment": "worker_faults-1",
+    "from": 1797756035.7539382,
+    "to": 1797756041.0044925,
+    "series": 71
+  },
+  {
+    "experiment": "queued_transitions-1",
+    "from": 1797756041.552416,
+    "to": 1797756046.9687421,
+    "series": 66
+  },
+  {
+    "experiment": "restart-1",
+    "from": 1797756047.010596,
+    "to": 1797756054.1814914,
+    "series": 86
+  },
+  {
+    "experiment": "worker_faults-2",
+    "from": 1797756054.2426734,
+    "to": 1797756056.0593758,
+    "series": 71
+  },
+  {
+    "experiment": "queued_transitions-2",
+    "from": 1797756056.1093004,
+    "to": 1797756062.0075822,
+    "series": 66
+  },
+  {
+    "experiment": "restart-2",
+    "from": 1797756062.0508704,
+    "to": 1797756069.1721194,
+    "series": 86
+  },
+  {
+    "experiment": "worker_faults-3",
+    "from": 1797756069.2189672,
+    "to": 1797756071.0116997,
+    "series": 71
+  },
+  {
+    "experiment": "queued_transitions-3",
+    "from": 1797756071.5537992,
+    "to": 1797756076.9966826,
+    "series": 66
+  },
+  {
+    "experiment": "restart-3",
+    "from": 1797756077.0439086,
+    "to": 1797756084.158331,
+    "series": 86
+  },
+  {
+    "experiment": "qwen",
+    "from": 1797756084.214009,
+    "to": 1797756128.664906,
+    "series": 92
+  }
+]

@@ -1,0 +1,27 @@
+services:
+  lab:
+    image: python:3.12-slim
+    command: [sleep, infinity]
+    working_dir: /src
+    volumes:
+      - ../..:/src:ro
+      - ${EVIDENCE_WORK:?set EVIDENCE_WORK}:/work
+    networks:
+      default:
+        aliases: [prometheus]
+  collector:
+    image: prom/prometheus:v2.55.1
+    network_mode: service:lab
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ${EVIDENCE_WORK}:/work:ro
+  grafana:
+    image: grafana/grafana:11.6.0
+    ports: ['127.0.0.1::3000']
+    volumes:
+      - ../../deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../../deploy/grafana/dashboards:/etc/grafana/dashboards:ro
+  vllm:
+    extends:
+      file: ../../compose.yaml
+      service: vllm
