@@ -9,7 +9,7 @@ flowchart LR
     client[Client]
     subgraph gateway[Go gateway]
         api[Chat API and response proxy]
-        router[Bounded queue and round-robin routing]
+        router[Bounded queue and configurable scheduler]
         registry[In-memory worker registry]
         api --> router
         registry -->|Readiness, capabilities, active counts| router

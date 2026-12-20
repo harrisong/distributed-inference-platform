@@ -22,6 +22,7 @@ type Registration struct {
 	URL       string `json:"url"`
 	Streaming bool   `json:"streaming,omitempty"`
 	Backend   string `json:"backend,omitempty"`
+	ServiceMS int    `json:"service_ms,omitempty"`
 }
 
 func reply(w http.ResponseWriter, status int, value any) {

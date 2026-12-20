@@ -32,6 +32,7 @@ func LifecycleGateway(ctx context.Context, timeout time.Duration, desired int, i
 }
 
 type Admission struct {
+	Strategy           string
 	Concurrency, Queue int
 	Wait, Deadline     time.Duration
 }
@@ -45,6 +46,7 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 	changed := make(chan struct{})
 	notify := func() { close(changed); changed = make(chan struct{}) }
 	queued, rejected, expired := 0, 0, 0
+	modelQueue := map[string]int{}
 	var workers []*member
 	refresh := func() int {
 		ready := 0
@@ -172,6 +174,10 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 			return
 		}
 		u, err := url.Parse(reg.URL)
+		if reg.ServiceMS < 0 || reg.ServiceMS > 86400000 {
+			problem(w, 400, "invalid service_ms")
+			return
+		}
 		if reg.Backend != "" && reg.Backend != "vllm" {
 			problem(w, 400, "unknown backend")
 			return
@@ -216,11 +222,13 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 		defer endWait()
 		var target *member
 		waiting := false
+		var queueStart time.Time
 		mu.Lock()
 		for {
 			if requestCtx.Err() != nil || (waiting && waitCtx.Err() != nil) {
 				if waiting {
 					queued--
+					modelQueue[c.Model]--
 					if requestCtx.Err() == nil {
 						expired++
 					}
@@ -251,6 +259,7 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 			if !compatible {
 				if waiting {
 					queued--
+					modelQueue[c.Model]--
 				}
 				empty := len(workers) == 0
 				mu.Unlock()
@@ -272,6 +281,8 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 						return
 					}
 					queued++
+					modelQueue[c.Model]++
+					queueStart = time.Now()
 					waiting = true
 				}
 				wake := changed
@@ -285,8 +296,14 @@ func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, int
 			}
 			if waiting {
 				queued--
+				modelQueue[c.Model]--
 			}
-			target = matches[next[c.Model]%uint64(len(matches))]
+			target = selectWorker(matches, next[c.Model], limits.Strategy, modelQueue[c.Model])
+			if waiting {
+				w.Header().Set("X-Queue-Wait-Us", fmt.Sprint(time.Since(queueStart).Microseconds()))
+			} else {
+				w.Header().Set("X-Queue-Wait-Us", "0")
+			}
 			next[c.Model]++
 			target.Active++
 			break
