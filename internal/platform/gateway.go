@@ -28,13 +28,30 @@ type member struct {
 }
 
 func LifecycleGateway(ctx context.Context, timeout time.Duration, desired int, interval time.Duration) http.Handler {
+	return BoundedGateway(ctx, timeout, desired, interval, DefaultAdmission())
+}
+
+type Admission struct {
+	Concurrency, Queue int
+	Wait, Deadline     time.Duration
+}
+
+func DefaultAdmission() Admission {
+	return Admission{Concurrency: 4, Queue: 32, Wait: 2 * time.Second, Deadline: 5 * time.Minute}
+}
+
+func BoundedGateway(ctx context.Context, timeout time.Duration, desired int, interval time.Duration, limits Admission) http.Handler {
 	var mu sync.Mutex
+	changed := make(chan struct{})
+	notify := func() { close(changed); changed = make(chan struct{}) }
+	queued, rejected, expired := 0, 0, 0
 	var workers []*member
 	refresh := func() int {
 		ready := 0
 		for _, m := range workers {
 			if m.State == "READY" && time.Since(m.LastSeen) >= timeout {
 				m.State = "UNHEALTHY"
+				notify()
 			}
 			if m.State == "READY" {
 				ready++
@@ -66,7 +83,7 @@ func LifecycleGateway(ctx context.Context, timeout time.Duration, desired int, i
 		mu.Lock()
 		defer mu.Unlock()
 		ready := refresh()
-		reply(w, 200, map[string]any{"desired": desired, "ready": ready, "shortfall": max(0, desired-ready), "workers": workers})
+		reply(w, 200, map[string]any{"desired": desired, "ready": ready, "shortfall": max(0, desired-ready), "workers": workers, "queue_depth": queued, "queue_full_total": rejected, "queue_timeout_total": expired})
 	})
 	probe := func(r *http.Request, reg Registration) bool {
 		path := "/readyz"
@@ -103,6 +120,7 @@ func LifecycleGateway(ctx context.Context, timeout time.Duration, desired int, i
 		}
 		switch r.PathValue("action") {
 		case "drain":
+			notify()
 			m.State = "DRAINING"
 			if m.Active == 0 {
 				m.State = "STOPPED"
@@ -124,6 +142,7 @@ func LifecycleGateway(ctx context.Context, timeout time.Duration, desired int, i
 			mu.Lock()
 			defer mu.Unlock()
 			if m.State != "STOPPED" && m.State != "DRAINING" {
+				notify()
 				if !ok {
 					m.State = "UNHEALTHY"
 					problem(w, 503, "readiness failed")
@@ -168,6 +187,8 @@ func LifecycleGateway(ctx context.Context, timeout time.Duration, desired int, i
 		entry := &member{Registration: reg, State: "READY", LastSeen: time.Now()}
 		mu.Lock()
 		defer mu.Unlock()
+		defer notify()
+		// Notify waiters while still holding the registry lock.
 		for i, old := range workers {
 			if old.ID == reg.ID {
 				if old.Active > 0 {
@@ -189,49 +210,104 @@ func LifecycleGateway(ctx context.Context, timeout time.Duration, desired int, i
 		if !ok {
 			return
 		}
+		requestCtx, cancel := context.WithTimeout(r.Context(), limits.Deadline)
+		defer cancel()
+		waitCtx, endWait := context.WithTimeout(requestCtx, limits.Wait)
+		defer endWait()
+		var target *member
+		waiting := false
 		mu.Lock()
-		refresh()
-		var matches []*member
-		known := false
-		for _, reg := range workers {
-			if reg.Model == c.Model {
-				known = true
-				if reg.State == "READY" && (!c.Stream || reg.Streaming) {
-					matches = append(matches, reg)
+		for {
+			if requestCtx.Err() != nil || (waiting && waitCtx.Err() != nil) {
+				if waiting {
+					queued--
+					if requestCtx.Err() == nil {
+						expired++
+					}
+				}
+				mu.Unlock()
+				if requestCtx.Err() == nil {
+					problem(w, 429, "queue wait expired")
+				} else if errors.Is(requestCtx.Err(), context.DeadlineExceeded) {
+					problem(w, 504, "request deadline exceeded")
+				}
+				return
+			}
+			refresh()
+			var matches []*member
+			compatible := false
+			known := false
+			for _, reg := range workers {
+				if reg.Model == c.Model {
+					known = true
+					if reg.State == "READY" && (!c.Stream || reg.Streaming) {
+						compatible = true
+						if reg.Active < limits.Concurrency {
+							matches = append(matches, reg)
+						}
+					}
 				}
 			}
-		}
-		if len(matches) == 0 {
-			empty := len(workers) == 0
-			mu.Unlock()
-			if known {
-				problem(w, 503, "no ready compatible worker")
-			} else if empty {
-				problem(w, 503, "no workers registered")
-			} else {
-				problem(w, 404, "unknown model")
+			if !compatible {
+				if waiting {
+					queued--
+				}
+				empty := len(workers) == 0
+				mu.Unlock()
+				if known {
+					problem(w, 503, "no ready compatible worker")
+				} else if empty {
+					problem(w, 503, "no workers registered")
+				} else {
+					problem(w, 404, "unknown model")
+				}
+				return
 			}
-			return
+			if len(matches) == 0 {
+				if !waiting {
+					if queued >= limits.Queue {
+						rejected++
+						mu.Unlock()
+						problem(w, 429, "queue full")
+						return
+					}
+					queued++
+					waiting = true
+				}
+				wake := changed
+				mu.Unlock()
+				select {
+				case <-wake:
+				case <-waitCtx.Done():
+				}
+				mu.Lock()
+				continue
+			}
+			if waiting {
+				queued--
+			}
+			target = matches[next[c.Model]%uint64(len(matches))]
+			next[c.Model]++
+			target.Active++
+			break
 		}
-		target := matches[next[c.Model]%uint64(len(matches))]
-		next[c.Model]++
-		target.Active++
+		mu.Unlock()
 		defer func() {
 			mu.Lock()
 			defer mu.Unlock()
 			target.Active--
+			notify()
 			if target.Active == 0 && target.State == "DRAINING" {
 				target.State = "STOPPED"
 			}
 		}()
-		mu.Unlock()
 		log.Printf("request_id=%s worker=%s", id, target.ID)
 		body, _ := json.Marshal(c)
 		path := "/internal/v1/inference"
 		if target.Backend == "vllm" {
 			path = "/v1/chat/completions"
 		}
-		req, err := http.NewRequestWithContext(r.Context(), "POST", target.URL+path, bytes.NewReader(body))
+		req, err := http.NewRequestWithContext(requestCtx, "POST", target.URL+path, bytes.NewReader(body))
 		if err != nil {
 			problem(w, 502, "invalid worker endpoint")
 			return
@@ -267,6 +343,9 @@ func LifecycleGateway(ctx context.Context, timeout time.Duration, desired int, i
 			w.Header().Set("Content-Type", media)
 			w.Header().Set("Cache-Control", "no-cache")
 			ctrl := http.NewResponseController(w)
+			deadline, _ := requestCtx.Deadline()
+			_ = ctrl.SetWriteDeadline(deadline)
+			defer ctrl.SetWriteDeadline(time.Time{})
 			buf := make([]byte, 8192)
 			for {
 				n, err := res.Body.Read(buf)
@@ -284,6 +363,10 @@ func LifecycleGateway(ctx context.Context, timeout time.Duration, desired int, i
 			}
 		}
 		data, err := io.ReadAll(io.LimitReader(res.Body, 2<<20))
+		if errors.Is(err, context.DeadlineExceeded) {
+			problem(w, 504, "worker timeout")
+			return
+		}
 		if err != nil || !json.Valid(data) {
 			problem(w, 502, "invalid worker response")
 			return

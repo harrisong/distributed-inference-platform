@@ -1,0 +1,9 @@
+# Admission and in-flight failure semantics
+
+After validating a chat request the gateway starts a deadline covering queue wait and upstream execution. It selects a compatible READY worker with spare capacity under the registry lock. When all compatible workers are busy, a bounded set of handlers waits for capacity or lifecycle changes, then repeats selection. Waiters compete for slots; FIFO fairness is not guaranteed. Requests for unknown models (404) or models with no ready compatible workers (503) do not wait.
+
+Defaults: `-worker-concurrency 4` per worker, `-queue-capacity 32` across all models, `-queue-wait 2s`, `-request-deadline 5m`. Zero queue capacity rejects immediately when busy. Full queue and expired queue waits return 429 with distinct messages. The overall deadline returns 504 before output; the existing shorter ten-second mock JSON upstream timeout still applies. Registry status exposes `queue_depth`, `queue_full_total`, `queue_timeout_total` and per-worker `in_flight`. Limits bound admitted and waiting inference work, not all inbound HTTP connections or total process memory.
+
+Loss of a worker before response headers, or a broken JSON body, fails the request (502 unless timed out). The gateway cannot know whether inference started: it never retries. After SSE output begins, the status cannot change; loss or timeout ends the stream without a synthesized `[DONE]`. Client disconnect cancels the wait or upstream HTTP request and releases capacity. Backend cancellation depends on the backend implementation. Future selection excludes the worker once lifecycle detection marks it unhealthy.
+
+Gateway/control-plane restart drops the in-memory queue, counters and registrations; open connections break and queued work is not replayed. Workers re-register via heartbeats. Drain affects new assignments only, including those waiting for capacity.
