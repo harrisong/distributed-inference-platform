@@ -17,16 +17,131 @@ import (
 )
 
 func Gateway() http.Handler {
+	return LifecycleGateway(context.Background(), 15*time.Second, 1, 0)
+}
+
+type member struct {
+	Registration
+	State    string    `json:"state"`
+	LastSeen time.Time `json:"last_heartbeat"`
+	Active   int       `json:"in_flight"`
+}
+
+func LifecycleGateway(ctx context.Context, timeout time.Duration, desired int, interval time.Duration) http.Handler {
 	var mu sync.Mutex
-	var workers []Registration
+	var workers []*member
+	refresh := func() int {
+		ready := 0
+		for _, m := range workers {
+			if m.State == "READY" && time.Since(m.LastSeen) >= timeout {
+				m.State = "UNHEALTHY"
+			}
+			if m.State == "READY" {
+				ready++
+			}
+		}
+		return ready
+	}
+	if interval > 0 {
+		go func() {
+			tick := time.NewTicker(interval)
+			defer tick.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-tick.C:
+					mu.Lock()
+					refresh()
+					mu.Unlock()
+				}
+			}
+		}()
+	}
 	next := map[string]uint64{}
 	var sequence atomic.Uint64
 	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /internal/v1/workers", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		ready := refresh()
+		reply(w, 200, map[string]any{"desired": desired, "ready": ready, "shortfall": max(0, desired-ready), "workers": workers})
+	})
+	probe := func(r *http.Request, reg Registration) bool {
+		path := "/readyz"
+		if reg.Backend == "vllm" {
+			path = "/health"
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		req, err := http.NewRequestWithContext(ctx, "GET", reg.URL+path, nil)
+		if err != nil {
+			return false
+		}
+		res, err := client.Do(req)
+		if err != nil {
+			return false
+		}
+		defer res.Body.Close()
+		return res.StatusCode >= 200 && res.StatusCode < 300
+	}
+	mux.HandleFunc("POST /internal/v1/workers/{id}/{action}", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		refresh()
+		var m *member
+		for _, item := range workers {
+			if item.ID == r.PathValue("id") {
+				m = item
+				break
+			}
+		}
+		if m == nil {
+			mu.Unlock()
+			problem(w, 404, "unknown worker")
+			return
+		}
+		switch r.PathValue("action") {
+		case "drain":
+			m.State = "DRAINING"
+			if m.Active == 0 {
+				m.State = "STOPPED"
+			}
+			mu.Unlock()
+			w.WriteHeader(204)
+		case "heartbeat":
+			if m.State == "STOPPED" || m.State == "DRAINING" {
+				mu.Unlock()
+				w.WriteHeader(204)
+				return
+			}
+			if m.State != "READY" {
+				m.State = "RECOVERING"
+			}
+			reg := m.Registration
+			mu.Unlock()
+			ok := probe(r, reg)
+			mu.Lock()
+			defer mu.Unlock()
+			if m.State != "STOPPED" && m.State != "DRAINING" {
+				if !ok {
+					m.State = "UNHEALTHY"
+					problem(w, 503, "readiness failed")
+					return
+				}
+				m.LastSeen = time.Now()
+				m.State = "READY"
+			}
+			w.WriteHeader(204)
+		default:
+			mu.Unlock()
+			http.NotFound(w, r)
+		}
+	})
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
-		if len(workers) == 0 {
+		if refresh() == 0 {
 			problem(w, 503, "no workers registered")
 			return
 		}
@@ -46,16 +161,25 @@ func Gateway() http.Handler {
 			problem(w, 400, "invalid registration")
 			return
 		}
+		if !probe(r, reg) {
+			problem(w, 503, "readiness failed")
+			return
+		}
+		entry := &member{Registration: reg, State: "READY", LastSeen: time.Now()}
 		mu.Lock()
 		defer mu.Unlock()
 		for i, old := range workers {
 			if old.ID == reg.ID {
-				workers[i] = reg
+				if old.Active > 0 {
+					problem(w, 409, "worker has active requests")
+					return
+				}
+				workers[i] = entry
 				w.WriteHeader(204)
 				return
 			}
 		}
-		workers = append(workers, reg)
+		workers = append(workers, entry)
 		w.WriteHeader(204)
 	})
 	mux.HandleFunc("POST /v1/chat/completions", func(w http.ResponseWriter, r *http.Request) {
@@ -66,12 +190,13 @@ func Gateway() http.Handler {
 			return
 		}
 		mu.Lock()
-		var matches []Registration
+		refresh()
+		var matches []*member
 		known := false
 		for _, reg := range workers {
 			if reg.Model == c.Model {
 				known = true
-				if !c.Stream || reg.Streaming {
+				if reg.State == "READY" && (!c.Stream || reg.Streaming) {
 					matches = append(matches, reg)
 				}
 			}
@@ -80,7 +205,7 @@ func Gateway() http.Handler {
 			empty := len(workers) == 0
 			mu.Unlock()
 			if known {
-				problem(w, 503, "no streaming worker")
+				problem(w, 503, "no ready compatible worker")
 			} else if empty {
 				problem(w, 503, "no workers registered")
 			} else {
@@ -90,6 +215,15 @@ func Gateway() http.Handler {
 		}
 		target := matches[next[c.Model]%uint64(len(matches))]
 		next[c.Model]++
+		target.Active++
+		defer func() {
+			mu.Lock()
+			defer mu.Unlock()
+			target.Active--
+			if target.Active == 0 && target.State == "DRAINING" {
+				target.State = "STOPPED"
+			}
+		}()
 		mu.Unlock()
 		log.Printf("request_id=%s worker=%s", id, target.ID)
 		body, _ := json.Marshal(c)

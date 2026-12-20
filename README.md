@@ -30,10 +30,10 @@ Expected assistant content: `mock: hello`. Stop processes with Ctrl-C. See [arch
 
 ### Docker and real model serving
 
-From the project directory, run `docker compose up --build -d` for the mock stack or `docker compose --profile gpu up --build -d` to also serve Qwen2.5-0.5B-Instruct. GPU serving requires a running Linux Docker engine with NVIDIA GPU access and network access for the initial model download. The gateway is published on localhost:18080 so it can coexist with the native gateway. Wait for `docker compose logs register-vllm` and `docker compose ps -a` to show the registration job exited with code 0, then run:
+From the project directory, run `docker compose up --build -d` for the mock stack or `docker compose --profile gpu up --build -d` to also serve Qwen2.5-0.5B-Instruct. GPU serving requires a running Linux Docker engine with NVIDIA GPU access and network access for the initial model download. The gateway is published on localhost:18080 so it can coexist with the native gateway. Wait for `curl -s localhost:18080/internal/v1/workers` to show `vllm-1` as `READY`, then run:
 
 ```sh
 curl -N http://localhost:18080/v1/chat/completions -H 'Content-Type: application/json' -d '{"model":"qwen","messages":[{"role":"user","content":"What is the capital of France?"}],"stream":true}'
 ```
 
-Use `mock` for CPU-only testing, or omit `stream` for JSON. `curl -i http://localhost:18080/readyz` checks whether any worker is registered. If only the gateway is restarted, restart the mock and rerun `docker compose --profile gpu run --rm register-vllm` to restore registrations. Stop the stack with `docker compose --profile gpu down`.
+Use `mock` for CPU-only testing, or omit `stream` for JSON. `curl -i http://localhost:18080/readyz` checks whether any worker is ready. The mock and vLLM heartbeat sidecar restore missing registrations after gateway restart. Stop the stack with `docker compose --profile gpu down`.

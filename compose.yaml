@@ -27,4 +27,13 @@ services:
       vllm: {condition: service_healthy}
       gateway: {condition: service_started}
     restart: on-failure
-    command: [wget, -qO-, '--header=Content-Type: application/json', '--post-data={"id":"vllm-1","model":"qwen","backend":"vllm","streaming":true,"url":"http://vllm:8000"}', 'http://gateway:8080/internal/v1/workers']
+    command:
+      - sh
+      - -ec
+      - |
+        base=http://gateway:8080/internal/v1/workers
+        register() { wget -qO- --header='Content-Type: application/json' --post-data='{"id":"vllm-1","model":"qwen","backend":"vllm","streaming":true,"url":"http://vllm:8000"}' "$$base"; }
+        register
+        while sleep 3; do
+          wget -qO- --post-data='' "$$base/vllm-1/heartbeat" || register || true
+        done

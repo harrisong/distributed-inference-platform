@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -42,5 +43,23 @@ func main() {
 		log.Fatal(res.Status)
 	}
 	log.Printf("registered %s", *id)
-	select {}
+	for range time.Tick(3 * time.Second) {
+		res, err := client.Post(*gateway+"/internal/v1/workers/"+url.PathEscape(*id)+"/heartbeat", "application/json", nil)
+		if err != nil {
+			log.Print(err)
+			continue
+		}
+		res.Body.Close()
+		if res.StatusCode == 404 {
+			res, err = client.Post(*gateway+"/internal/v1/workers", "application/json", bytes.NewReader(body))
+			if err != nil {
+				log.Print(err)
+				continue
+			}
+			res.Body.Close()
+		}
+		if res.StatusCode != 204 {
+			log.Printf("heartbeat/registration: %s", res.Status)
+		}
+	}
 }
