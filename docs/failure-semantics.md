@@ -1,5 +1,7 @@
 # Admission and in-flight failure semantics
 
+For the extended failure investigation, see the [fault-injection runner](../benchmarks/failure-modes.py) and [three recorded trials](../benchmarks/results/failure-modes.json). Run `python3 benchmarks/failure-modes.py > failures-local.json` from the repository root on Linux with Go and Python 3.9+. The runner uses temporary native gateway/worker processes and a controllable HTTP backend, not a live GPU or the Compose stack.
+
 After validating a chat request the gateway starts a deadline covering queue wait and upstream execution. It selects a compatible READY worker with spare capacity under the registry lock. When all compatible workers are busy, a bounded set of handlers waits for capacity or lifecycle changes, then repeats selection. Waiters compete for slots; FIFO fairness is not guaranteed. Requests for unknown models (404) or models with no ready compatible workers (503) do not wait.
 
 Defaults: `-worker-concurrency 4` per worker, `-queue-capacity 32` across all models, `-queue-wait 2s`, `-request-deadline 5m`. Zero queue capacity rejects immediately when busy. Full queue and expired queue waits return 429 with distinct messages. The overall deadline returns 504 before output; the existing shorter ten-second mock JSON upstream timeout still applies. Registry status exposes `queue_depth`, `queue_full_total`, `queue_timeout_total` and per-worker `in_flight`. Limits bound admitted and waiting inference work, not all inbound HTTP connections or total process memory.

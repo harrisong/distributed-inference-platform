@@ -1,0 +1,612 @@
+{
+  "system": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "go": "go version go1.22.2 linux/amd64",
+  "trials": [
+    {
+      "worker_faults": {
+        "empty_registry": {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"no workers registered\",\"request_id\":\"req-1\"}}\n",
+          "ms": 0.84,
+          "request_id": "req-1"
+        },
+        "unready_registration": {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"readiness failed\",\"request_id\":\"\"}}\n",
+          "ms": 2.4,
+          "request_id": null
+        },
+        "unknown_model": {
+          "status": 404,
+          "body": "{\"error\":{\"message\":\"unknown model\",\"request_id\":\"req-2\"}}\n",
+          "ms": 0.56,
+          "request_id": "req-2"
+        },
+        "no_stream_capability": {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"no ready compatible worker\",\"request_id\":\"req-3\"}}\n",
+          "ms": 0.56,
+          "request_id": "req-3"
+        },
+        "live_heartbeat_failed_probe": {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"readiness failed\",\"request_id\":\"\"}}\n",
+          "ms": 1.64,
+          "request_id": null
+        },
+        "after_failed_probe": {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"no ready compatible worker\",\"request_id\":\"req-4\"}}\n",
+          "ms": 0.62,
+          "request_id": "req-4"
+        },
+        "upstream_429": {
+          "status": 502,
+          "body": "{\"error\":{\"message\":\"worker inference failed\",\"request_id\":\"req-5\"}}\n",
+          "ms": 1.39,
+          "request_id": "req-5",
+          "worker_state": "READY"
+        },
+        "upstream_500": {
+          "status": 502,
+          "body": "{\"error\":{\"message\":\"worker inference failed\",\"request_id\":\"req-6\"}}\n",
+          "ms": 1.23,
+          "request_id": "req-6",
+          "worker_state": "READY"
+        },
+        "truncated_json": {
+          "status": 502,
+          "body": "{\"error\":{\"message\":\"invalid worker response\",\"request_id\":\"req-7\"}}\n",
+          "ms": 1.3,
+          "request_id": "req-7",
+          "worker_state": "READY"
+        },
+        "wrong_shape": {
+          "status": 200,
+          "body": "{\"notice\":\"maintenance\"}",
+          "ms": 1.7,
+          "request_id": "req-8",
+          "worker_state": "READY"
+        },
+        "before_headers_timeout": {
+          "status": 504,
+          "body": "{\"error\":{\"message\":\"worker timeout\",\"request_id\":\"req-9\"}}\n",
+          "ms": 402.01,
+          "request_id": "req-9",
+          "worker_state": "READY"
+        },
+        "wrong_stream_type": {
+          "status": 502,
+          "body": "{\"error\":{\"message\":\"expected event stream\",\"request_id\":\"req-10\"}}\n",
+          "ms": 1.78,
+          "request_id": "req-10",
+          "worker_state": "READY"
+        },
+        "midstream_timeout": {
+          "status": 200,
+          "body": "data: first\n\n",
+          "ms": 401.22,
+          "request_id": "req-11",
+          "worker_state": "READY"
+        },
+        "request_counters": [
+          "inference_requests_total{outcome=\"200\"} 1",
+          "inference_requests_total{outcome=\"404\"} 1",
+          "inference_requests_total{outcome=\"502\"} 4",
+          "inference_requests_total{outcome=\"503\"} 3",
+          "inference_requests_total{outcome=\"504\"} 1",
+          "inference_requests_total{outcome=\"stream_error\"} 1"
+        ]
+      },
+      "queued_transitions": {
+        "cancelled_waiter": {
+          "depth_after_close": 0,
+          "active_request": {
+            "status": 200,
+            "latency_ms": 903.37,
+            "queue_us": 0,
+            "error": null
+          },
+          "dispatch_counts": {
+            "sole": 1
+          }
+        },
+        "busy_reregistration": {
+          "status": 409,
+          "body": "{\"error\":{\"message\":\"worker has active requests\",\"request_id\":\"\"}}\n",
+          "ms": 1.82,
+          "request_id": null
+        },
+        "queued_at_drain": {
+          "waiting": {
+            "status": 503,
+            "latency_ms": 8.78,
+            "queue_us": 0,
+            "error": "no ready compatible worker"
+          },
+          "active": {
+            "status": 200,
+            "latency_ms": 902.96,
+            "queue_us": 0,
+            "error": null
+          },
+          "final_state": "STOPPED",
+          "dispatch_counts": {
+            "sole": 2
+          }
+        }
+      },
+      "restart": {
+        "before": {
+          "desired": 1,
+          "queue_depth": 1,
+          "queue_full_total": 0,
+          "queue_timeout_total": 0,
+          "ready": 1,
+          "shortfall": 0,
+          "workers": [
+            {
+              "id": "busy",
+              "model": "mock",
+              "url": "http://127.0.0.1:38219",
+              "streaming": true,
+              "state": "READY",
+              "last_heartbeat": "2026-12-19T23:21:46.232753455-08:00",
+              "in_flight": 1
+            },
+            {
+              "id": "retired",
+              "model": "mock",
+              "url": "http://127.0.0.1:57913",
+              "streaming": true,
+              "state": "STOPPED",
+              "last_heartbeat": "2026-12-19T23:21:46.244940144-08:00",
+              "in_flight": 0
+            }
+          ]
+        },
+        "lost_clients": [
+          {
+            "transport_error": "RemoteDisconnected"
+          },
+          {
+            "transport_error": "RemoteDisconnected"
+          }
+        ],
+        "first_snapshot": {
+          "desired": 1,
+          "queue_depth": 0,
+          "queue_full_total": 0,
+          "queue_timeout_total": 0,
+          "ready": 0,
+          "shortfall": 1,
+          "workers": null
+        },
+        "both_ready_after_seconds": 2.9929177929989237,
+        "counts_before_new_probes": {},
+        "probes": [
+          {
+            "status": 200,
+            "latency_ms": 1002.27,
+            "queue_us": 0,
+            "error": null
+          },
+          {
+            "status": 200,
+            "latency_ms": 12.79,
+            "queue_us": 0,
+            "error": null
+          }
+        ],
+        "counts_after": {
+          "busy": 1,
+          "retired": 1
+        }
+      }
+    },
+    {
+      "worker_faults": {
+        "empty_registry": {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"no workers registered\",\"request_id\":\"req-1\"}}\n",
+          "ms": 1.08,
+          "request_id": "req-1"
+        },
+        "unready_registration": {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"readiness failed\",\"request_id\":\"\"}}\n",
+          "ms": 2.27,
+          "request_id": null
+        },
+        "unknown_model": {
+          "status": 404,
+          "body": "{\"error\":{\"message\":\"unknown model\",\"request_id\":\"req-2\"}}\n",
+          "ms": 0.92,
+          "request_id": "req-2"
+        },
+        "no_stream_capability": {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"no ready compatible worker\",\"request_id\":\"req-3\"}}\n",
+          "ms": 1.03,
+          "request_id": "req-3"
+        },
+        "live_heartbeat_failed_probe": {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"readiness failed\",\"request_id\":\"\"}}\n",
+          "ms": 1.81,
+          "request_id": null
+        },
+        "after_failed_probe": {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"no ready compatible worker\",\"request_id\":\"req-4\"}}\n",
+          "ms": 0.75,
+          "request_id": "req-4"
+        },
+        "upstream_429": {
+          "status": 502,
+          "body": "{\"error\":{\"message\":\"worker inference failed\",\"request_id\":\"req-5\"}}\n",
+          "ms": 1.97,
+          "request_id": "req-5",
+          "worker_state": "READY"
+        },
+        "upstream_500": {
+          "status": 502,
+          "body": "{\"error\":{\"message\":\"worker inference failed\",\"request_id\":\"req-6\"}}\n",
+          "ms": 1.79,
+          "request_id": "req-6",
+          "worker_state": "READY"
+        },
+        "truncated_json": {
+          "status": 502,
+          "body": "{\"error\":{\"message\":\"invalid worker response\",\"request_id\":\"req-7\"}}\n",
+          "ms": 2.31,
+          "request_id": "req-7",
+          "worker_state": "READY"
+        },
+        "wrong_shape": {
+          "status": 200,
+          "body": "{\"notice\":\"maintenance\"}",
+          "ms": 1.93,
+          "request_id": "req-8",
+          "worker_state": "READY"
+        },
+        "before_headers_timeout": {
+          "status": 504,
+          "body": "{\"error\":{\"message\":\"worker timeout\",\"request_id\":\"req-9\"}}\n",
+          "ms": 402.16,
+          "request_id": "req-9",
+          "worker_state": "READY"
+        },
+        "wrong_stream_type": {
+          "status": 502,
+          "body": "{\"error\":{\"message\":\"expected event stream\",\"request_id\":\"req-10\"}}\n",
+          "ms": 2.36,
+          "request_id": "req-10",
+          "worker_state": "READY"
+        },
+        "midstream_timeout": {
+          "status": 200,
+          "body": "data: first\n\n",
+          "ms": 401.38,
+          "request_id": "req-11",
+          "worker_state": "READY"
+        },
+        "request_counters": [
+          "inference_requests_total{outcome=\"200\"} 1",
+          "inference_requests_total{outcome=\"404\"} 1",
+          "inference_requests_total{outcome=\"502\"} 4",
+          "inference_requests_total{outcome=\"503\"} 3",
+          "inference_requests_total{outcome=\"504\"} 1",
+          "inference_requests_total{outcome=\"stream_error\"} 1"
+        ]
+      },
+      "queued_transitions": {
+        "cancelled_waiter": {
+          "depth_after_close": 0,
+          "active_request": {
+            "status": 200,
+            "latency_ms": 903.36,
+            "queue_us": 0,
+            "error": null
+          },
+          "dispatch_counts": {
+            "sole": 1
+          }
+        },
+        "busy_reregistration": {
+          "status": 409,
+          "body": "{\"error\":{\"message\":\"worker has active requests\",\"request_id\":\"\"}}\n",
+          "ms": 1.76,
+          "request_id": null
+        },
+        "queued_at_drain": {
+          "waiting": {
+            "status": 503,
+            "latency_ms": 16.94,
+            "queue_us": 0,
+            "error": "no ready compatible worker"
+          },
+          "active": {
+            "status": 200,
+            "latency_ms": 903.11,
+            "queue_us": 0,
+            "error": null
+          },
+          "final_state": "STOPPED",
+          "dispatch_counts": {
+            "sole": 2
+          }
+        }
+      },
+      "restart": {
+        "before": {
+          "desired": 1,
+          "queue_depth": 1,
+          "queue_full_total": 0,
+          "queue_timeout_total": 0,
+          "ready": 1,
+          "shortfall": 0,
+          "workers": [
+            {
+              "id": "busy",
+              "model": "mock",
+              "url": "http://127.0.0.1:54745",
+              "streaming": true,
+              "state": "READY",
+              "last_heartbeat": "2026-12-19T23:21:53.089486088-08:00",
+              "in_flight": 1
+            },
+            {
+              "id": "retired",
+              "model": "mock",
+              "url": "http://127.0.0.1:37731",
+              "streaming": true,
+              "state": "STOPPED",
+              "last_heartbeat": "2026-12-19T23:21:53.102776802-08:00",
+              "in_flight": 0
+            }
+          ]
+        },
+        "lost_clients": [
+          {
+            "transport_error": "RemoteDisconnected"
+          },
+          {
+            "transport_error": "RemoteDisconnected"
+          }
+        ],
+        "first_snapshot": {
+          "desired": 1,
+          "queue_depth": 0,
+          "queue_full_total": 0,
+          "queue_timeout_total": 0,
+          "ready": 0,
+          "shortfall": 1,
+          "workers": null
+        },
+        "both_ready_after_seconds": 2.991614105998451,
+        "counts_before_new_probes": {},
+        "probes": [
+          {
+            "status": 200,
+            "latency_ms": 1002.81,
+            "queue_us": 0,
+            "error": null
+          },
+          {
+            "status": 200,
+            "latency_ms": 12.41,
+            "queue_us": 0,
+            "error": null
+          }
+        ],
+        "counts_after": {
+          "busy": 1,
+          "retired": 1
+        }
+      }
+    },
+    {
+      "worker_faults": {
+        "empty_registry": {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"no workers registered\",\"request_id\":\"req-1\"}}\n",
+          "ms": 1.57,
+          "request_id": "req-1"
+        },
+        "unready_registration": {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"readiness failed\",\"request_id\":\"\"}}\n",
+          "ms": 2.39,
+          "request_id": null
+        },
+        "unknown_model": {
+          "status": 404,
+          "body": "{\"error\":{\"message\":\"unknown model\",\"request_id\":\"req-2\"}}\n",
+          "ms": 1.29,
+          "request_id": "req-2"
+        },
+        "no_stream_capability": {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"no ready compatible worker\",\"request_id\":\"req-3\"}}\n",
+          "ms": 0.86,
+          "request_id": "req-3"
+        },
+        "live_heartbeat_failed_probe": {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"readiness failed\",\"request_id\":\"\"}}\n",
+          "ms": 1.79,
+          "request_id": null
+        },
+        "after_failed_probe": {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"no ready compatible worker\",\"request_id\":\"req-4\"}}\n",
+          "ms": 0.69,
+          "request_id": "req-4"
+        },
+        "upstream_429": {
+          "status": 502,
+          "body": "{\"error\":{\"message\":\"worker inference failed\",\"request_id\":\"req-5\"}}\n",
+          "ms": 1.84,
+          "request_id": "req-5",
+          "worker_state": "READY"
+        },
+        "upstream_500": {
+          "status": 502,
+          "body": "{\"error\":{\"message\":\"worker inference failed\",\"request_id\":\"req-6\"}}\n",
+          "ms": 1.88,
+          "request_id": "req-6",
+          "worker_state": "READY"
+        },
+        "truncated_json": {
+          "status": 502,
+          "body": "{\"error\":{\"message\":\"invalid worker response\",\"request_id\":\"req-7\"}}\n",
+          "ms": 1.82,
+          "request_id": "req-7",
+          "worker_state": "READY"
+        },
+        "wrong_shape": {
+          "status": 200,
+          "body": "{\"notice\":\"maintenance\"}",
+          "ms": 1.43,
+          "request_id": "req-8",
+          "worker_state": "READY"
+        },
+        "before_headers_timeout": {
+          "status": 504,
+          "body": "{\"error\":{\"message\":\"worker timeout\",\"request_id\":\"req-9\"}}\n",
+          "ms": 402.64,
+          "request_id": "req-9",
+          "worker_state": "READY"
+        },
+        "wrong_stream_type": {
+          "status": 502,
+          "body": "{\"error\":{\"message\":\"expected event stream\",\"request_id\":\"req-10\"}}\n",
+          "ms": 2.48,
+          "request_id": "req-10",
+          "worker_state": "READY"
+        },
+        "midstream_timeout": {
+          "status": 200,
+          "body": "data: first\n\n",
+          "ms": 401.82,
+          "request_id": "req-11",
+          "worker_state": "READY"
+        },
+        "request_counters": [
+          "inference_requests_total{outcome=\"200\"} 1",
+          "inference_requests_total{outcome=\"404\"} 1",
+          "inference_requests_total{outcome=\"502\"} 4",
+          "inference_requests_total{outcome=\"503\"} 3",
+          "inference_requests_total{outcome=\"504\"} 1",
+          "inference_requests_total{outcome=\"stream_error\"} 1"
+        ]
+      },
+      "queued_transitions": {
+        "cancelled_waiter": {
+          "depth_after_close": 0,
+          "active_request": {
+            "status": 200,
+            "latency_ms": 903.59,
+            "queue_us": 0,
+            "error": null
+          },
+          "dispatch_counts": {
+            "sole": 1
+          }
+        },
+        "busy_reregistration": {
+          "status": 409,
+          "body": "{\"error\":{\"message\":\"worker has active requests\",\"request_id\":\"\"}}\n",
+          "ms": 1.23,
+          "request_id": null
+        },
+        "queued_at_drain": {
+          "waiting": {
+            "status": 503,
+            "latency_ms": 14.19,
+            "queue_us": 0,
+            "error": "no ready compatible worker"
+          },
+          "active": {
+            "status": 200,
+            "latency_ms": 902.4,
+            "queue_us": 0,
+            "error": null
+          },
+          "final_state": "STOPPED",
+          "dispatch_counts": {
+            "sole": 2
+          }
+        }
+      },
+      "restart": {
+        "before": {
+          "desired": 1,
+          "queue_depth": 1,
+          "queue_full_total": 0,
+          "queue_timeout_total": 0,
+          "ready": 1,
+          "shortfall": 0,
+          "workers": [
+            {
+              "id": "busy",
+              "model": "mock",
+              "url": "http://127.0.0.1:44785",
+              "streaming": true,
+              "state": "READY",
+              "last_heartbeat": "2026-12-19T23:21:59.952395924-08:00",
+              "in_flight": 1
+            },
+            {
+              "id": "retired",
+              "model": "mock",
+              "url": "http://127.0.0.1:53779",
+              "streaming": true,
+              "state": "STOPPED",
+              "last_heartbeat": "2026-12-19T23:21:59.966205574-08:00",
+              "in_flight": 0
+            }
+          ]
+        },
+        "lost_clients": [
+          {
+            "transport_error": "RemoteDisconnected"
+          },
+          {
+            "transport_error": "RemoteDisconnected"
+          }
+        ],
+        "first_snapshot": {
+          "desired": 1,
+          "queue_depth": 0,
+          "queue_full_total": 0,
+          "queue_timeout_total": 0,
+          "ready": 0,
+          "shortfall": 1,
+          "workers": null
+        },
+        "both_ready_after_seconds": 3.0002733029978117,
+        "counts_before_new_probes": {},
+        "probes": [
+          {
+            "status": 200,
+            "latency_ms": 1003.6,
+            "queue_us": 0,
+            "error": null
+          },
+          {
+            "status": 200,
+            "latency_ms": 13.03,
+            "queue_us": 0,
+            "error": null
+          }
+        ],
+        "counts_after": {
+          "busy": 1,
+          "retired": 1
+        }
+      }
+    }
+  ]
+}
