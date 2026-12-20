@@ -1,4 +1,4 @@
-"""Run from the repository root: python3 benchmarks/section9.py > results.json"""
+"""Run from the repository root: python3 benchmarks/experiments.py > results.json"""
 import concurrent.futures as futures
 import contextlib
 import csv

@@ -4,7 +4,7 @@ A local Go gateway routes JSON and streaming chat completions to registered mock
 
 [Architecture diagrams: service connections and the path of a chat request](docs/architecture.md)
 
-[Section 9 experiments: scheduling, worker loss, overload, drain and streaming — measurements, reproduction commands and acceptance gaps](docs/section9-experiments.md)
+[Experiments: scheduling, worker loss, overload, drain and streaming — measurements, reproduction commands and acceptance gaps](docs/experiments.md)
 
 **Project in three minutes:** [technical walkthrough, failure demo, benchmark evidence and limitations](docs/project-overview.md). To see two workers share traffic and the gateway route around a stopped worker, run `bash scripts/demo-failover.sh`.
 
