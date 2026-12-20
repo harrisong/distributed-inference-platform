@@ -1,0 +1,6 @@
+services:
+  mock-second:
+    build: .
+    command: [worker, -listen, ':8081', -advertise, 'http://mock-second:8081', -gateway, 'http://gateway:8080', -id, worker-2]
+    depends_on: [gateway]
+    restart: on-failure

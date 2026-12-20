@@ -1,0 +1,4 @@
+scheduler,seconds,requests_per_second,p50_ms,p95_ms,p99_ms,mean_queue_ms,fast_requests,slow_requests,error_pct
+round-robin,0.679,353.3,19.50,61.66,69.17,7.15,192,48,0.00
+least-in-flight,0.730,328.7,21.31,57.37,81.12,7.82,195,45,0.00
+estimated-load,0.591,406.4,21.09,60.06,84.43,7.64,197,43,0.00

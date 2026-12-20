@@ -1,0 +1,30 @@
+{
+  "prompt": "Name the capital of Japan. Reply with one word.",
+  "model": "qwen",
+  "events": [
+    {
+      "ms": 105.146,
+      "content": "",
+      "finish": null
+    },
+    {
+      "ms": 105.223,
+      "content": "Tok",
+      "finish": null
+    },
+    {
+      "ms": 184.507,
+      "content": "yo",
+      "finish": null
+    },
+    {
+      "ms": 220.928,
+      "content": "",
+      "finish": "stop"
+    },
+    {
+      "ms": 221.013,
+      "done": true
+    }
+  ]
+}

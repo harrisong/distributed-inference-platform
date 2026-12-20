@@ -26,6 +26,13 @@ flowchart LR
     agent -.->|Register and heartbeat for vLLM| registry
     registry -.->|GET /readyz| mock
     registry -.->|GET /health| vllm
+    subgraph monitoring[Optional observability profile]
+        prom[Prometheus]
+        grafana[Grafana dashboard]
+    end
+    prom -.->|Scrape gateway /metrics| api
+    prom -.->|Scrape model server /metrics| vllm
+    grafana -.->|Query time series| prom
 ```
 
 The mock sends its own heartbeats. For vLLM, Compose waits for model-server health before starting the sidecar. The sidecar sends heartbeats, but the gateway probes vLLM directly and sends inference directly to it.
