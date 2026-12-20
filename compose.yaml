@@ -13,8 +13,8 @@ services:
     ports: ['127.0.0.1:13000:3000']
   gateway:
     build: .
-    command: [gateway, -listen, ':8080']
-    ports: ['127.0.0.1:18080:8080']
+    command: [gateway, -listen, ':8080', -scheduler, '${INFERENCE_SCHEDULER:-round-robin}', -heartbeat-timeout, '${HEARTBEAT_TIMEOUT:-15s}', -worker-concurrency, '${WORKER_CONCURRENCY:-4}', -queue-capacity, '${QUEUE_CAPACITY:-32}', -queue-wait, '${QUEUE_WAIT:-2s}', -request-deadline, '${REQUEST_DEADLINE:-5m}']
+    ports: ['127.0.0.1:${GATEWAY_PORT:-18080}:8080']
   mock:
     build: .
     command: [worker, -listen, ':8081', -advertise, 'http://mock:8081', -gateway, 'http://gateway:8080']

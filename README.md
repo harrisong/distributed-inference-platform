@@ -10,6 +10,8 @@ Compare scheduling strategies with `go run ./cmd/scheduling-benchmark`. See [sch
 
 ## Start with Docker Compose
 
+To get a fresh checkout, run `git clone https://github.com/harrisong/distributed-inference-platform.git` and `cd distributed-inference-platform`. Use Docker Compose v2.30 or newer (the GPU profile uses `gpus: all`).
+
 Choose one command. All four start the gateway and mock worker; only the GPU options require NVIDIA GPU access and an initial model download. No host Go installation is needed.
 
 | Stack | Startup command |
@@ -60,3 +62,20 @@ curl -N http://localhost:18080/v1/chat/completions -H 'Content-Type: application
 ```
 
 Omit `stream` for JSON. `curl -i http://localhost:18080/readyz` checks whether any worker is ready. The mock and vLLM heartbeat sidecar restore missing registrations after gateway restart.
+
+## Verify a checkout
+
+```sh
+go vet ./...
+go test -race ./...
+bash scripts/test-compose.sh
+go run ./cmd/scheduling-benchmark
+```
+
+The Compose test needs Bash, curl, jq and a Linux Docker engine. It launches an isolated CPU-only project on an ephemeral port, pauses the mock, verifies exclusion and recovery, drains it and removes its own containers. CI runs the vet, race and Compose checks on pushes and pull requests. The benchmark prints CSV; see [methodology](docs/scheduling.md) for assumptions and comparisons.
+
+## Configuration and secrets
+
+Compose accepts `GATEWAY_PORT`, `INFERENCE_SCHEDULER`, `HEARTBEAT_TIMEOUT`, `WORKER_CONCURRENCY`, `QUEUE_CAPACITY`, `QUEUE_WAIT` and `REQUEST_DEADLINE`. Defaults match the documented local setup. For example: `INFERENCE_SCHEDULER=least-in-flight WORKER_CONCURRENCY=2 docker compose up --build -d`. Native binaries use flags (`go run ./cmd/gateway -help`).
+
+The default mock and public Qwen model need no API keys. Keep service ports bound to loopback: inference, metrics and internal registration/drain endpoints have no authentication. For a shared deployment, restrict internal endpoints to trusted workers/operators and terminate authenticated TLS at the client-facing proxy. Change Grafana's initial password at first login. If adding private models or external credentials, inject secrets at runtime via a secret store or mounted secret files supported by the service; do not put credentials in Compose commands, tracked configuration, images, or request logs.
